@@ -308,7 +308,7 @@ class turnstile extends captcha_abstract
 	 */
 	public function get_template()
 	{
-		if ($this->is_solved())
+		if ($this->is_solved() && $this->type !== CONFIRM_REG)
 		{
 			return false;
 		}
@@ -329,6 +329,21 @@ class turnstile extends captcha_abstract
 		]);
 
 		return '@alfredoramos_cloudflare/captcha_turnstile.html';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_hidden_fields()
+	{
+		$fields = parent::get_hidden_fields();
+
+		if ($this->type === CONFIRM_REG)
+		{
+			unset($fields['confirm_code']);
+		}
+
+		return $fields;
 	}
 
 	/**
@@ -358,6 +373,11 @@ class turnstile extends captcha_abstract
 	 */
 	public function validate()
 	{
+		if ($this->solved)
+		{
+			return false;
+		}
+
 		if (!parent::validate())
 		{
 			return false;
@@ -378,7 +398,10 @@ class turnstile extends captcha_abstract
 		{
 			try
 			{
-				$client = $this->get_client();
+				$client = $this->get_client([
+					'connect_timeout' => 5,
+					'timeout' => 10
+				]);
 
 				$form_params = [
 					'secret' => $this->config->offsetGet('turnstile_secret'),
@@ -395,26 +418,40 @@ class turnstile extends captcha_abstract
 					'form_params' => $form_params
 				]);
 
-				$data = json_decode($response->getBody()->getContents(), null, 512, JSON_THROW_ON_ERROR);
+				$data = json_decode($response->getBody()->getContents(), true, 512, JSON_THROW_ON_ERROR);
 
-				if (isset($data->success) && $data->success === true)
+				if (!is_array($data) || !isset($data['success']) || !is_bool($data['success']))
+				{
+					error_log('[phpBB Cloudflare] Turnstile returned an invalid verification response.');
+					return $this->language->lang('TURNSTILE_REQUEST_ERROR');
+				}
+
+				if ($data['success'] === true)
 				{
 					$this->solved = true;
 					return false;
 				}
+
+				return $this->language->lang('TURNSTILE_INCORRECT');
 			}
-			catch (GuzzleException | \JsonException $ex)
+			catch (\JsonException $ex)
+			{
+				error_log(sprintf('[phpBB Cloudflare] Turnstile returned invalid JSON: %s', $ex->getMessage()));
+				return $this->language->lang('TURNSTILE_REQUEST_ERROR');
+			}
+			catch (GuzzleException $ex)
 			{
 				if ($attempt === ($max_attempts - 1))
 				{
-					return $this->language->lang('CLOUDFLARE_REQUEST_EXCEPTION', $ex->getMessage());
+					error_log(sprintf('[phpBB Cloudflare] Turnstile verification request failed: %s', $ex->getMessage()));
+					return $this->language->lang('TURNSTILE_REQUEST_ERROR');
 				}
 
 				$this->helper->backoff_delay($attempt);
 			}
 		}
 
-		return $this->language->lang('TURNSTILE_INCORRECT');
+		return $this->language->lang('TURNSTILE_REQUEST_ERROR');
 	}
 
 	/**

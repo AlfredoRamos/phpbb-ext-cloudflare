@@ -48,6 +48,7 @@ $lang = array_merge($lang, [
 	'TURNSTILE_FORCE_LOGIN_EXPLAIN' => 'Requires users to always pass the anti-spambot task to help prevent automated logins.',
 	'TURNSTILE_NOT_AVAILABLE' => 'Pro používání služby Turnstile si nejprve vytvořte účet na <a href="https://dash.cloudflare.com/?to=/:account/turnstile" rel="external nofollow noreferrer noopener" target="_blank">www.cloudflare.com</a>.',
 	'TURNSTILE_INCORRECT' => 'Zadali jste nesprávné řešení.',
+	'TURNSTILE_REQUEST_ERROR' => 'Ověření Turnstile není momentálně dostupné. Zkuste to prosím později.',
 	'TURNSTILE_NOSCRIPT' => 'Povolte ve svém prohlížeči JavaScript pro načtení Turnstile.',
 	'TURNSTILE_LOGIN_ERROR_ATTEMPTS' => 'Překročili jste maximální počet pokusů o přihlášení.<br>Pro ověření vaší relace vyplňte kromě svého uživatelského jména a hesla také Turnstile.',
 

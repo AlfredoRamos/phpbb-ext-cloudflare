@@ -48,6 +48,7 @@ $lang = array_merge($lang, [
 	'TURNSTILE_FORCE_LOGIN_EXPLAIN' => 'Requires users to always pass the anti-spambot task to help prevent automated logins.',
 	'TURNSTILE_NOT_AVAILABLE' => 'In order to use Turnstile, you must create an account on <a href="https://dash.cloudflare.com/?to=/:account/turnstile" rel="external nofollow noreferrer noopener" target="_blank">www.cloudflare.com</a>.',
 	'TURNSTILE_INCORRECT' => 'The solution you provided was incorrect.',
+	'TURNSTILE_REQUEST_ERROR' => 'Turnstile verification is temporarily unavailable. Please try again later.',
 	'TURNSTILE_NOSCRIPT' => 'Please enable JavaScript in your browser to load the challenge.',
 	'TURNSTILE_LOGIN_ERROR_ATTEMPTS' => 'You have exceeded the maximum number of login attempts allowed.<br>In addition to your username and password, Turnstile will be used to authenticate your session.',
 
