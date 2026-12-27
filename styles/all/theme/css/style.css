@@ -8,10 +8,12 @@
 .turnstile-error {
 	margin: 1rem auto;
 }
+
 .turnstile-container .cf-turnstile,
 .turnstile-error {
 	text-align: center;
 }
+
 .turnstile-error {
 	font-weight: bold;
 	padding: 1rem;

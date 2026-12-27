@@ -11,8 +11,8 @@
 
 .cf-btn,
 .cf-btn .icon {
-	display: inline-block;
 	font-weight: bold;
+	display: inline-block;
 	cursor: pointer;
 }
 
@@ -27,16 +27,16 @@
 }
 
 .cf-btn-primary {
-	color: #555;
-	border-radius: 3px;
-	border: 1px solid #e58737;
-	padding: 3px 6px;
 	background-color: #fff;
+	border: 1px solid #e58737;
+	border-radius: 3px;
+	color: #555;
+	padding: 3px 6px;
 }
 
 .cf-btn-primary:hover {
-	color: #fff;
 	background-color: #f68e35;
+	color: #fff;
 }
 
 .cf-field:disabled,
@@ -46,15 +46,15 @@
 
 .cf-btn:disabled,
 .cf-btn:disabled:hover {
-	color: #555;
 	background-color: #eee;
 	border-color: #aaa;
+	color: #555;
 }
 
 .cf-field-purge-cache {
-	resize: vertical;
 	min-height: 60px;
 	max-height: 150px;
+	resize: vertical;
 }
 
 #cloudflare_purge_cache_form details > summary {
@@ -68,6 +68,6 @@
 
 .cf-info-container {
 	display: flex;
-	gap: 0.5rem;
 	flex-wrap: wrap;
+	gap: 0.5rem;
 }
