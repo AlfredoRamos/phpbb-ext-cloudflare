@@ -161,9 +161,18 @@ class cloudflare
 		{
 			$data = $this->client->purge_cache($payload);
 
-			if ((empty($data['success']) || $data['success'] !== true) && !empty($data['errors']))
+			if (($data['success'] ?? false) !== true)
 			{
-				$errors = array_merge($errors, $data['errors']);
+				$response_errors = $data['errors'] ?? [];
+
+				if (!is_array($response_errors) || empty($response_errors))
+				{
+					$response_errors = [
+						['message' => $this->language->lang('AJAX_ERROR_TEXT_PARSERERROR')]
+					];
+				}
+
+				$errors = array_merge($errors, $response_errors);
 			}
 		}
 
@@ -238,44 +247,55 @@ class cloudflare
 		}
 
 		$fields = [
-			'ruleset_id' => $this->request->variable(sprintf('cloudflare_%s_ruleset_id', $type), ''),
-			'ruleset_rules_id' => $this->request->variable(sprintf('cloudflare_%s_ruleset_rules_id', $type), '')
+			'ruleset_id' => '',
+			'ruleset_rules_id' => ''
 		];
 
-		$payload = [];
+		$filters = [];
+		$ruleset_data = [];
+
+		switch($type)
+		{
+			case 'firewall':
+				$filters = [
+					'kind' => 'zone',
+					'phase' => 'http_request_firewall_custom'
+				];
+				$ruleset_data = [
+					'name' => 'Firewall ruleset',
+					'description' => 'Created by Cloudflare extension for phpBB https://alfredoramos.mx/cloudflare-extension-for-phpbb/',
+					'kind' => 'zone',
+					'phase' => 'http_request_firewall_custom'
+				];
+				break;
+
+			case 'cache':
+				$filters = [
+					'kind' => 'zone',
+					'phase' => 'http_request_cache_settings'
+				];
+				$ruleset_data = [
+					'name' => 'Cache ruleset',
+					'description' => 'Created by Cloudflare extension for phpBB https://alfredoramos.mx/cloudflare-extension-for-phpbb/',
+					'kind' => 'zone',
+					'phase' => 'http_request_cache_settings'
+				];
+				break;
+		}
+
+		$ruleset = $this->client->find_ruleset($filters, true);
+
+		if (!empty($ruleset['errors']))
+		{
+			$errors = array_merge($errors, $ruleset['errors']);
+			return new JsonResponse(['errors' => $errors], 400);
+		}
+
+		$fields['ruleset_id'] = $ruleset['result'][0]['id'] ?? '';
 
 		if (empty($fields['ruleset_id']))
 		{
-			$ruleset = null;
-			$data = [];
-			$filters = [];
-
-			switch($type)
-			{
-				case 'firewall':
-					$filters = ['phase' => 'http_request_firewall_custom'];
-
-					$data = [
-						'name' => 'Firewall ruleset',
-						'description' => 'Created by Cloudflare extension for phpBB https://alfredoramos.mx/cloudflare-extension-for-phpbb/',
-						'kind' => 'zone',
-						'phase' => 'http_request_firewall_custom'
-					];
-					break;
-
-				case 'cache':
-					$filters = ['phase' => 'http_request_cache_settings'];
-
-					$data = [
-						'name' => 'Cache ruleset',
-						'description' => 'Created by Cloudflare extension for phpBB https://alfredoramos.mx/cloudflare-extension-for-phpbb/',
-						'kind' => 'zone',
-						'phase' => 'http_request_cache_settings'
-					];
-					break;
-			}
-
-			$ruleset = $this->client->find_ruleset($filters);
+			$ruleset = $this->client->create_ruleset($ruleset_data);
 
 			if (!empty($ruleset['errors']))
 			{
@@ -283,40 +303,16 @@ class cloudflare
 				return new JsonResponse(['errors' => $errors], 400);
 			}
 
-			if (empty($ruleset['result'][0]['id']))
-			{
-				$ruleset = $this->client->create_ruleset($data);
+			$fields['ruleset_id'] = $ruleset['result']['id'] ?? '';
 
-				if (!empty($ruleset['errors']))
-				{
-					$errors = array_merge($errors, $ruleset['errors']);
-				}
-
-				if (empty($ruleset['result'][0]['id']))
-				{
-					$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_TYPE');
-				}
-				else
-				{
-					$fields['ruleset_id'] = $ruleset['result'][0]['id'];
-					$this->config->set(sprintf('cloudflare_%s_ruleset_id', $type), $ruleset['result'][0]['id']);
-				}
-			}
-			else
+			if (empty($fields['ruleset_id']))
 			{
-				$fields['ruleset_id'] = $ruleset['result'][0]['id'];
-				$this->config->set(sprintf('cloudflare_%s_ruleset_id', $type), $ruleset['result'][0]['id']);
-			}
-
-			if (!empty($errors))
-			{
+				$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_TYPE');
 				return new JsonResponse(['errors' => $errors], 400);
 			}
 		}
 
-		if (!empty($errors)) {
-			return new JsonResponse(['errors' => $errors], 400);
-		}
+		$this->config->set(sprintf('cloudflare_%s_ruleset_id', $type), $fields['ruleset_id']);
 
 		$default_rules = [
 			'firewall' => [
@@ -335,24 +331,33 @@ class cloudflare
 			]
 		];
 
+		$data = $default_rules[$type];
+
+		if ($type === 'firewall')
+		{
+			$data['position'] = ['index' => 1];
+		}
+
+		$rules = $this->client->find_ruleset_rules($fields['ruleset_id'], [
+			'description' => sprintf('phpbb:%s', $type)
+		]);
+
+		if (!empty($rules['errors']))
+		{
+			$errors = array_merge($errors, $rules['errors']);
+			return new JsonResponse(['errors' => $errors], 400);
+		}
+
+		$fields['ruleset_rules_id'] = $rules['result']['rules'][0]['id'] ?? '';
+
 		if (empty($fields['ruleset_rules_id']))
 		{
-			$rules = [];
-			$data = [];
+			$created_rules = $this->client->create_ruleset_rules($fields['ruleset_id'], $data);
 
-			switch($type)
+			if (!empty($created_rules['errors']))
 			{
-				case 'firewall':
-					$data = array_merge($default_rules[$type], [
-						'position' => [
-							'index' => 1,
-						]
-					]);
-					break;
-
-				case 'cache':
-					$data = $default_rules[$type];
-					break;
+				$errors = array_merge($errors, $created_rules['errors']);
+				return new JsonResponse(['errors' => $errors], 400);
 			}
 
 			$rules = $this->client->find_ruleset_rules($fields['ruleset_id'], [
@@ -365,29 +370,26 @@ class cloudflare
 				return new JsonResponse(['errors' => $errors], 400);
 			}
 
-			if (empty($rules['result']['rules'][0]['id']))
+			$fields['ruleset_rules_id'] = $rules['result']['rules'][0]['id'] ?? '';
+
+			if (empty($fields['ruleset_rules_id']))
 			{
-				$rules = $this->client->create_ruleset_rules($fields['ruleset_id'], $data);
-
-				if (!empty($rules['errors']))
-				{
-					$errors = array_merge($errors, $rules['errors']);
-				}
-
-				if (empty($rules['result']['rules']))
-				{
-					$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_RULES_LIST');
-				}
-				else
-				{
-					$fields['ruleset_rules_id'] = $rules['result']['rules'][0]['id'];
-					$this->config->set(sprintf('cloudflare_%s_ruleset_rules_id', $type), $rules['result']['rules'][0]['id']);
-				}
+				$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_RULES_LIST');
+				return new JsonResponse(['errors' => $errors], 400);
 			}
-			else
+		}
+		else
+		{
+			$updated_rules = $this->client->update_ruleset_rules($fields['ruleset_id'], $fields['ruleset_rules_id'], $data);
+
+			if (!empty($updated_rules['errors']))
 			{
-				$fields['ruleset_rules_id'] = $rules['result']['rules'][0]['id'];
-				$this->config->set(sprintf('cloudflare_%s_ruleset_rules_id', $type), $rules['result']['rules'][0]['id']);
+				$errors = array_merge($errors, $updated_rules['errors']);
+			}
+
+			if (empty($updated_rules['result']['rules']) || empty($data))
+			{
+				$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_RULES_UPDATE');
 			}
 
 			if (!empty($errors))
@@ -395,25 +397,8 @@ class cloudflare
 				return new JsonResponse(['errors' => $errors], 400);
 			}
 		}
-		else
-		{
-			$data = $default_rules[$type];
-			$rules = $this->client->update_ruleset_rules($fields['ruleset_id'], $fields['ruleset_rules_id'], $data);
 
-			if (!empty($rules['errors']))
-			{
-				$errors = array_merge($errors, $rules['errors']);
-			}
-
-			if (empty($rules['result']['rules']) || empty($data))
-			{
-				$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_RULES_UPDATE');
-			}
-		}
-
-		if (!empty($errors)) {
-			return new JsonResponse(['errors' => $errors], 400);
-		}
+		$this->config->set(sprintf('cloudflare_%s_ruleset_rules_id', $type), $fields['ruleset_rules_id']);
 
 		return new JsonResponse([
 			'success' => true,

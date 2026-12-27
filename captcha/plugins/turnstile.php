@@ -176,13 +176,13 @@ class turnstile extends captcha_abstract
 			'turnstile_key' => [
 				'filter' => FILTER_VALIDATE_REGEXP,
 				'options' => [
-					'regexp' => '#\A[0-9]x[a-zA-Z0-9_-]{22}\z#'
+					'regexp' => '#\A[a-zA-Z0-9_-]{20,100}\z#'
 				]
 			],
 			'turnstile_secret' => [
 				'filter' => FILTER_VALIDATE_REGEXP,
 				'options' => [
-					'regexp' => '#\A[0-9]x[a-zA-Z0-9_-]{33}\z#'
+					'regexp' => '#\A[a-zA-Z0-9_-]{20,100}\z#'
 				]
 			],
 			'turnstile_theme' => [
@@ -321,6 +321,7 @@ class turnstile extends captcha_abstract
 			'TURNSTILE_KEY'			=> $this->config->offsetGet('turnstile_key'),
 			'TURNSTILE_THEME'		=> $this->config->offsetGet('turnstile_theme'),
 			'TURNSTILE_SIZE'		=> $this->config->offsetGet('turnstile_size'),
+			'TURNSTILE_APPEARANCE'	=> $this->config->offsetGet('turnstile_appearance'),
 			'U_TURNSTILE_SCRIPT'	=> self::SCRIPT_URL,
 			'S_TURNSTILE_AVAILABLE'	=> $this->is_available(),
 			'S_CONFIRM_CODE'		=> true,
@@ -379,32 +380,38 @@ class turnstile extends captcha_abstract
 			{
 				$client = $this->get_client();
 
+				$form_params = [
+					'secret' => $this->config->offsetGet('turnstile_secret'),
+					'response' => $result,
+					'idempotency_key' => $idempotency_key
+				];
+
+				if (filter_var($this->user->ip, FILTER_VALIDATE_IP) !== false)
+				{
+					$form_params['remoteip'] = $this->user->ip;
+				}
+
 				$response = $client->request('POST', self::VERIFY_ENDPOINT, [
-					'form_params' => [
-						'secret' => $this->config->offsetGet('turnstile_secret'),
-						'response' => $result,
-						'remoteip' => $this->user->ip,
-						'idempotency_key' => $idempotency_key
-					]
+					'form_params' => $form_params
 				]);
 
 				$data = json_decode($response->getBody()->getContents(), null, 512, JSON_THROW_ON_ERROR);
 
-				if ($data->success === true)
+				if (isset($data->success) && $data->success === true)
 				{
 					$this->solved = true;
 					return false;
 				}
 			}
-			catch (GuzzleException | JsonException $ex)
+			catch (GuzzleException | \JsonException $ex)
 			{
-				if (!$attempt === ($max_attempts - 1))
+				if ($attempt === ($max_attempts - 1))
 				{
 					return $this->language->lang('CLOUDFLARE_REQUEST_EXCEPTION', $ex->getMessage());
 				}
 
 				$this->helper->backoff_delay($attempt);
-			};
+			}
 		}
 
 		return $this->language->lang('TURNSTILE_INCORRECT');

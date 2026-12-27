@@ -25,7 +25,7 @@ $lang = array_merge($lang, [
 	'ACP_CLOUDFLARE_SETTINGS_EXPLAIN' => '<p>Aquí puede configurar los datos del API de Cloudflare. Consulte las <a href="%1$s" rel="external nofollow noreferrer noopener" target="_blank"><strong>Preguntas Frecuentes</strong></a> para obtener más información. Si requiere de ayuda, por favor visite la sección de <a href="%2$s" rel="external nofollow noreferrer noopener" target="_blank"><strong>Soporte</strong></a> section.</p><p>Si le gustó o encontró útil esta extensión y quiere mostrar un gesto de agradecimiento, puede considerar contribuir a su desarrollo realizando una <a href="%3$s" rel="external nofollow noreferrer noopener" target="_blank"><strong>donación</strong></a>.</p>',
 
 	'CLOUDFLARE_API_TOKEN' => 'Token de API',
-	'CLOUDFLARE_API_TOKEN_EXPLAIN' => 'El token de la API de Cloudflare con los permisos <code>Zona:WAF de zona:Editar</code>, <code>Zona:Cache Rules:Editar</code> y <code>Zona:Purga de caché:Purgar</code>.',
+	'CLOUDFLARE_API_TOKEN_EXPLAIN' => 'Token de API de usuario o cuenta de Cloudflare con los permisos <code>Zona:Zona:Leer</code>, <code>Zona:WAF de zona:Editar</code>, <code>Zona:Cache Rules:Editar</code> y <code>Zona:Purga de caché:Purgar</code>.',
 	'CLOUDFLARE_ZONE_ID' => 'ID de Zona',
 	'CLOUDFLARE_ZONE_ID_EXPLAIN' => 'El identificador de su dominio en Cloudflare.',
 

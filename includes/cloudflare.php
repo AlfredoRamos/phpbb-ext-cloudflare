@@ -146,19 +146,27 @@ class cloudflare
 		try
 		{
 			$response = $this->client->request($method, $endpoint, $params);
-			$result = json_decode($response->getBody()->getContents(), true, JSON_OBJECT_AS_ARRAY | JSON_THROW_ON_ERROR);
-
-			return $result;
+			return json_decode($response->getBody()->getContents(), true, 512, JSON_THROW_ON_ERROR);
 		}
-		catch (ClientException $ex) {
-			return json_decode($ex->getResponse()->getBody()->getContents(), true, JSON_OBJECT_AS_ARRAY | JSON_THROW_ON_ERROR);
+		catch (ClientException $ex)
+		{
+			try
+			{
+				return json_decode($ex->getResponse()->getBody()->getContents(), true, 512, JSON_THROW_ON_ERROR);
+			}
+			catch (\JsonException $json_ex)
+			{
+				return [
+					'errors' => [['message' => $json_ex->getMessage()]]
+				];
+			}
 		}
-		catch (GuzzleException | JsonException $ex)
+		catch (GuzzleException | \JsonException $ex)
 		{
 			return [
 				'errors' => [['message' => $ex->getMessage()]]
 			];
-		};
+		}
 	}
 
 	/**
@@ -254,10 +262,17 @@ class cloudflare
 
 		$rulesets = $this->get_rulesets();
 
-		if (empty($rulesets['result']) || !is_array($rulesets['result']))
+		if (($rulesets['success'] ?? false) !== true || !isset($rulesets['result']) || !is_array($rulesets['result']))
 		{
+			$errors = $rulesets['errors'] ?? [];
+
+			if (!is_array($errors) || empty($errors))
+			{
+				$errors = [['message' => 'Empty rulesets data.']];
+			}
+
 			return [
-				'errors' => [['message' => 'Empty rulesets data.']]
+				'errors' => $errors
 			];
 		}
 
@@ -295,9 +310,7 @@ class cloudflare
 			}
 		}
 
-		return [
-			'errors' => [['message' => 'Internal error.']]
-		];
+		return ['result' => []];
 	}
 
 	/**
@@ -320,10 +333,17 @@ class cloudflare
 
 		$ruleset_info = $this->get_ruleset($ruleset_id);
 
-		if (empty($ruleset_info['result']))
+		if (($ruleset_info['success'] ?? false) !== true || empty($ruleset_info['result']) || !is_array($ruleset_info['result']))
 		{
+			$errors = $ruleset_info['errors'] ?? [];
+
+			if (!is_array($errors) || empty($errors))
+			{
+				$errors = [['message' => 'Empty ruleset data.']];
+			}
+
 			return [
-				'errors' => [['message' => 'Empty ruleset data.']]
+				'errors' => $errors
 			];
 		}
 
@@ -366,9 +386,7 @@ class cloudflare
 			}
 		}
 
-		return [
-			'errors' => [['message' => 'Internal error.']]
-		];
+		return ['result' => ['rules' => []]];
 	}
 
 	/**
@@ -458,6 +476,14 @@ class cloudflare
 			}
 		}
 
+		foreach ($required as $key)
+		{
+			if (!array_key_exists($key, $payload))
+			{
+				$missing[] = $key;
+			}
+		}
+
 		if (!empty($missing) || empty($payload))
 		{
 			return [
@@ -510,7 +536,7 @@ class cloudflare
 						continue 2;
 					}
 
-					if ($value <= 0)
+					if (isset($value['index']) && (int) $value['index'] <= 0)
 					{
 						continue 2;
 					}
@@ -541,6 +567,14 @@ class cloudflare
 
 					$payload[$key] = $value;
 					break;
+			}
+		}
+
+		foreach ($required as $key)
+		{
+			if (!array_key_exists($key, $payload))
+			{
+				$missing[] = $key;
 			}
 		}
 
@@ -614,6 +648,14 @@ class cloudflare
 			}
 		}
 
+		foreach ($required as $key)
+		{
+			if (!array_key_exists($key, $payload))
+			{
+				$missing[] = $key;
+			}
+		}
+
 		if (!empty($missing) || empty($payload))
 		{
 			return [
@@ -646,14 +688,12 @@ class cloudflare
 		$payload = [];
 		$missing = [];
 
-		// TODO: Validate required values
 		foreach ($data as $key => $value)
 		{
-			$value = trim($value);
-
 			switch($key)
 			{
 				case 'action':
+					$value = is_string($value) ? trim($value) : '';
 					if (empty($value) || !in_array($value, self::RULESET_RULE_ACTIONS, true))
 					{
 						$missing[] = $key;
@@ -663,7 +703,37 @@ class cloudflare
 					$payload[$key] = $value;
 					break;
 
+				case 'action_parameters':
+					if (!is_array($value) || empty($value))
+					{
+						continue 2;
+					}
+
+					$payload[$key] = $value;
+					break;
+
+				case 'position':
+					if (!is_array($value) || empty($value))
+					{
+						continue 2;
+					}
+
+					if (isset($value['index']))
+					{
+						$value['index'] = (int) $value['index'];
+					}
+
+					$payload[$key] = $value;
+					break;
+
 				default:
+					if (!is_string($value))
+					{
+						continue 2;
+					}
+
+					$value = trim($value);
+
 					if (empty($value))
 					{
 						$missing[] = $key;
@@ -672,6 +742,14 @@ class cloudflare
 
 					$payload[$key] = $value;
 					break;
+			}
+		}
+
+		foreach ($required as $key)
+		{
+			if (!array_key_exists($key, $payload))
+			{
+				$missing[] = $key;
 			}
 		}
 

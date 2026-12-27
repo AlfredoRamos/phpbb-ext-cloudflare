@@ -217,11 +217,32 @@ class acp
 
 			$token_data = $this->cloudflare_client->verify_token();
 			$is_token_valid = ($token_data['success'] ?? false) === true;
+			$zone_data = null;
 
-			// API token validation
+			// Account API tokens cannot use the user-token verification endpoint.
 			if (!$is_token_valid)
 			{
-				$errors[]['message'] = $this->language->lang('ACP_CLOUDFLARE_INVALID_API_TOKEN', sprintf('[%d] %s', $token_data['errors'][0]['code'], $token_data['errors'][0]['message']));
+				$zone_data = $this->cloudflare_client->zone_details();
+				$is_token_valid = ($zone_data['success'] ?? false) === true;
+			}
+
+			// Fall back to an API operation required by ruleset synchronization.
+			if (!$is_token_valid)
+			{
+				$rulesets_data = $this->cloudflare_client->get_rulesets();
+				$is_token_valid = ($rulesets_data['success'] ?? false) === true;
+
+				if (!$is_token_valid)
+				{
+					$api_error = $rulesets_data['errors'][0] ?? [];
+					$error_code = (int) ($api_error['code'] ?? 0);
+					$error_message = $api_error['message'] ?? $this->language->lang('AJAX_ERROR_TEXT_PARSERERROR');
+
+					$errors[]['message'] = $this->language->lang(
+						'ACP_CLOUDFLARE_INVALID_API_TOKEN',
+						sprintf('[%d] %s', $error_code, $error_message)
+					);
+				}
 			}
 
 			if ($is_token_valid && empty($errors))
@@ -241,12 +262,29 @@ class acp
 			if ($is_token_valid)
 			{
 				$server_name = $this->config->offsetGet('server_name');
-				$zone_data = $this->cloudflare_client->zone_details();
+				$zone_data = $zone_data ?? $this->cloudflare_client->zone_details();
 
 				// Zone validation
-				if (($token_data['success'] ?? false) === true && ($zone_data['success'] ?? false) !== true || (!empty($zone_data['result']['name']) && !str_contains($server_name, $zone_data['result']['name'])))
+				$zone_name = $zone_data['result']['name'] ?? '';
+				$domain_matches = !empty($zone_name) && (
+					$server_name === $zone_name || str_ends_with($server_name, '.' . $zone_name)
+				);
+
+				if (($zone_data['success'] ?? false) === true && !$domain_matches)
 				{
-					$errors[]['message'] = $this->language->lang('ACP_CLOUDFLARE_DOMAIN_MISMATCH_EXPLAIN', $zone_data['result']['name'], $server_name);
+					$errors[]['message'] = $this->language->lang(
+						'ACP_CLOUDFLARE_DOMAIN_MISMATCH_EXPLAIN',
+						$zone_name,
+						$server_name
+					);
+				}
+				elseif (($zone_data['success'] ?? false) !== true && ($token_data['success'] ?? false) === true)
+				{
+					$errors[]['message'] = $this->language->lang(
+						'ACP_CLOUDFLARE_DOMAIN_MISMATCH_EXPLAIN',
+						$zone_name,
+						$server_name
+					);
 				}
 
 				// Cloudflare validation
