@@ -31,6 +31,7 @@ class ucp_test extends \phpbb_functional_test_case
 		$this->assertSame(1, $widget->count());
 		$this->assertSame('1x00000000000000000000AA', $widget->attr('data-sitekey'));
 		$this->assertSame(1, preg_match('#\A\dx[A-Za-z0-9_-]{22}\z#', $widget->attr('data-sitekey')));
+		$this->assertSame('always', $widget->attr('data-appearance'));
 
 		$script = $crawler->filterXPath('//script[contains(@src, "cloudflare.com")]');
 		$this->assertSame(1, $script->count());
