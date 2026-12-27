@@ -23,7 +23,7 @@
 	},
 	"devDependencies": {
 		"autoprefixer": "^10.5.0",
-		"cssnano": "^9.0.1",
+		"cssnano": "^10.2.0",
 		"glob": "^15.0.10",
 		"postcss": "^8.5.12",
 		"postcss-cli": "^12.0.0",
