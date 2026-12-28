@@ -22,12 +22,12 @@ if (empty($lang) || !is_array($lang)) {
 }
 
 $lang = array_merge($lang, [
-	'EXCEPTION_CLOUDFLARE_NO_API_DATA' => 'Cloudflare API key and Zone ID are mandatory.',
+	'EXCEPTION_CLOUDFLARE_NO_API_DATA' => 'La clé API Cloudflare et l\'ID de zone sont obligatoires.',
 	'EXCEPTION_CLOUDFLARE_AJAX_ONLY' => 'Cette méthode de connexion ne peut être utilisée que via des appels AJAX.',
 
-	'CLOUDFLARE_ERR_PURGE_CACHE_TYPE' => 'Invalid purge cache type.',
-	'CLOUDFLARE_ERR_RULESET_TYPE' => 'Invalid ruleset type.',
-	'CLOUDFLARE_ERR_RULESET_UPDATE' => 'Could not update ruleset.',
-	'CLOUDFLARE_ERR_RULESET_RULES_LIST' => 'Invalid ruleset rules.',
-	'CLOUDFLARE_ERR_RULESET_RULES_UPDATE' => 'Could not update ruleset rules.'
+	'CLOUDFLARE_ERR_PURGE_CACHE_TYPE' => 'Type de cache de purge invalide.',
+	'CLOUDFLARE_ERR_RULESET_TYPE' => 'Type de règle invalide.',
+	'CLOUDFLARE_ERR_RULESET_UPDATE' => 'Impossible de mettre à jour les règles.',
+	'CLOUDFLARE_ERR_RULESET_RULES_LIST' => 'Règles de jeu de règles non valides.',
+	'CLOUDFLARE_ERR_RULESET_RULES_UPDATE' => 'Impossible de mettre à jour les règles du jeu de règles.'
 ]);
