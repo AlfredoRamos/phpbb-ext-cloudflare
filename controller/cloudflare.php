@@ -333,11 +333,6 @@ class cloudflare
 
 		$data = $default_rules[$type];
 
-		if ($type === 'firewall')
-		{
-			$data['position'] = ['index' => 1];
-		}
-
 		$rules = $this->client->find_ruleset_rules($fields['ruleset_id'], [
 			'description' => sprintf('phpbb:%s', $type)
 		]);
@@ -352,6 +347,11 @@ class cloudflare
 
 		if (empty($fields['ruleset_rules_id']))
 		{
+			if ($type === 'firewall')
+			{
+				$data['position'] = ['index' => 1];
+			}
+
 			$created_rules = $this->client->create_ruleset_rules($fields['ruleset_id'], $data);
 
 			if (!empty($created_rules['errors']))
@@ -387,9 +387,24 @@ class cloudflare
 				$errors = array_merge($errors, $updated_rules['errors']);
 			}
 
-			if (empty($updated_rules['result']['rules']) || empty($data))
+			$updated_rule_ids = [];
+			$ruleset_rules = $updated_rules['result']['rules'] ?? [];
+
+			if (is_array($ruleset_rules))
 			{
-				$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_RULES_UPDATE');
+				$updated_rule_ids = array_column($ruleset_rules, 'id');
+			}
+
+			if (
+				($updated_rules['success'] ?? false) !== true ||
+				!in_array($fields['ruleset_rules_id'], $updated_rule_ids, true) ||
+				empty($data)
+			)
+			{
+				if (empty($errors))
+				{
+					$errors[]['message'] = $this->language->lang('CLOUDFLARE_ERR_RULESET_RULES_UPDATE');
+				}
 			}
 
 			if (!empty($errors))
