@@ -22,12 +22,12 @@ if (empty($lang) || !is_array($lang)) {
 }
 
 $lang = array_merge($lang, [
-	'EXCEPTION_CLOUDFLARE_NO_API_DATA' => 'Cloudflare API key and Zone ID are mandatory.',
-	'EXCEPTION_CLOUDFLARE_AJAX_ONLY' => 'This route can only be used on AJAX calls.',
+	'EXCEPTION_CLOUDFLARE_NO_API_DATA' => 'Cloudflare API klíč a ID zóny jsou povinné.',
+	'EXCEPTION_CLOUDFLARE_AJAX_ONLY' => 'Tuto trasu lze použít pouze na volání AJAX.',
 
-	'CLOUDFLARE_ERR_PURGE_CACHE_TYPE' => 'Invalid purge cache type.',
-	'CLOUDFLARE_ERR_RULESET_TYPE' => 'Invalid ruleset type.',
-	'CLOUDFLARE_ERR_RULESET_UPDATE' => 'Could not update ruleset.',
-	'CLOUDFLARE_ERR_RULESET_RULES_LIST' => 'Invalid ruleset rules.',
-	'CLOUDFLARE_ERR_RULESET_RULES_UPDATE' => 'Could not update ruleset rules.'
+	'CLOUDFLARE_ERR_PURGE_CACHE_TYPE' => 'Neplatný typ mezipaměti.',
+	'CLOUDFLARE_ERR_RULESET_TYPE' => 'Neplatný typ sady pravidel.',
+	'CLOUDFLARE_ERR_RULESET_UPDATE' => 'Nelze aktualizovat pravidla.',
+	'CLOUDFLARE_ERR_RULESET_RULES_LIST' => 'Neplatná pravidla sady pravidel.',
+	'CLOUDFLARE_ERR_RULESET_RULES_UPDATE' => 'Nelze aktualizovat pravidla sady pravidel.'
 ]);

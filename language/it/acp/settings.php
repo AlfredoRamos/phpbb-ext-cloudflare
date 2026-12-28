@@ -26,7 +26,7 @@ $lang = array_merge($lang, [
 
 	'CLOUDFLARE_API_TOKEN' => 'API Token',
 	'CLOUDFLARE_API_TOKEN_EXPLAIN' => 'API token Cloudflare con i permessi <code>Zone:Zone WAF:Edit</code>, <code>Zone:Cache Rules:Edit</code> and <code>Zone:Cache Purge:Purge</code>.',
-	'CLOUDFLARE_ZONE_ID' => 'Zone ID',
+	'CLOUDFLARE_ZONE_ID' => 'ID Zona',
 	'CLOUDFLARE_ZONE_ID_EXPLAIN' => 'L\'identificativo del tuo dominio su Cloudflare.',
 
 	'ACP_CLOUDFLARE_FIREWALL_SETTINGS' => 'Impostazioni Firewall',
@@ -44,7 +44,7 @@ $lang = array_merge($lang, [
 	'CLOUDFLARE_PURGE_CACHE' => 'Vuota la cache Cloudflare',
 	'CLOUDFLARE_PURGE_CACHE_EXPLAIN' => 'Vuota la cache di Cloudflare per tipologia. Tieni presente che Cloudflare impone un limite al numero di richieste/secondo.',
 	'CLOUDFLARE_PURGE_CACHE_TYPE_PURGE_EVERYTHING' => 'Vuota tutto',
-	'CLOUDFLARE_PURGE_CACHE_TYPE_HOSTS' => 'Hosts',
+	'CLOUDFLARE_PURGE_CACHE_TYPE_HOSTS' => 'Host',
 	'CLOUDFLARE_PURGE_CACHE_SUCCESS_TITLE' => 'Cache vuotata',
 	'CLOUDFLARE_PURGE_CACHE_SUCCESS_BODY' => 'La cache di Cloudflare è stata vuotata con successo.',
 	'CLOUDFLARE_RULESET_RULES_SUCCESS_TITLE' => 'Insieme di regole aggiornato',

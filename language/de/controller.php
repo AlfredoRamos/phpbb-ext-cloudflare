@@ -22,12 +22,12 @@ if (empty($lang) || !is_array($lang)) {
 }
 
 $lang = array_merge($lang, [
-	'EXCEPTION_CLOUDFLARE_NO_API_DATA' => 'Cloudflare API key and Zone ID are mandatory.',
-	'EXCEPTION_CLOUDFLARE_AJAX_ONLY' => 'This route can only be used on AJAX calls.',
+	'EXCEPTION_CLOUDFLARE_NO_API_DATA' => 'Cloudflare API-Schlüssel und Zonen-ID sind obligatorisch.',
+	'EXCEPTION_CLOUDFLARE_AJAX_ONLY' => 'Diese Route kann nur bei AJAX-Anrufen verwendet werden.',
 
-	'CLOUDFLARE_ERR_PURGE_CACHE_TYPE' => 'Invalid purge cache type.',
-	'CLOUDFLARE_ERR_RULESET_TYPE' => 'Invalid ruleset type.',
-	'CLOUDFLARE_ERR_RULESET_UPDATE' => 'Could not update ruleset.',
-	'CLOUDFLARE_ERR_RULESET_RULES_LIST' => 'Invalid ruleset rules.',
-	'CLOUDFLARE_ERR_RULESET_RULES_UPDATE' => 'Could not update ruleset rules.'
+	'CLOUDFLARE_ERR_PURGE_CACHE_TYPE' => 'Ungültiger Lösch-Cache-Typ.',
+	'CLOUDFLARE_ERR_RULESET_TYPE' => 'Ungültiger Regelsatz Typ.',
+	'CLOUDFLARE_ERR_RULESET_UPDATE' => 'Konnte Regelsatz nicht aktualisieren.',
+	'CLOUDFLARE_ERR_RULESET_RULES_LIST' => 'Ungültige Regeln für Regeln.',
+	'CLOUDFLARE_ERR_RULESET_RULES_UPDATE' => 'Regeln konnten nicht aktualisiert werden.'
 ]);
