@@ -23,31 +23,29 @@ class helper
 {
 	use http_trait;
 
-	// Keep these networks in sync with Cloudflare's published proxy ranges.
-	/** @var array */
-	private const CLOUDFLARE_IP_RANGES = [
-		'173.245.48.0/20',
-		'103.21.244.0/22',
-		'103.22.200.0/22',
-		'103.31.4.0/22',
-		'141.101.64.0/18',
-		'108.162.192.0/18',
-		'190.93.240.0/20',
-		'188.114.96.0/20',
-		'197.234.240.0/22',
-		'198.41.128.0/17',
-		'162.158.0.0/15',
-		'104.16.0.0/13',
-		'104.24.0.0/14',
-		'172.64.0.0/13',
-		'131.0.72.0/22',
-		'2400:cb00::/32',
-		'2606:4700::/32',
-		'2803:f800::/32',
-		'2405:b500::/32',
-		'2405:8100::/32',
-		'2a06:98c0::/29',
-		'2c0f:f248::/32'
+	private const NON_PUBLIC_IPV4_RANGES = [
+		'0.0.0.0/8',
+		'10.0.0.0/8',
+		'100.64.0.0/10',
+		'127.0.0.0/8',
+		'169.254.0.0/16',
+		'172.16.0.0/12',
+		'192.0.0.0/24',
+		'192.0.2.0/24',
+		'192.88.99.0/24',
+		'192.168.0.0/16',
+		'198.18.0.0/15',
+		'198.51.100.0/24',
+		'203.0.113.0/24',
+		'224.0.0.0/4',
+		'240.0.0.0/4'
+	];
+
+	private const NON_PUBLIC_IPV6_RANGES = [
+		'2001::/23',
+		'2001:db8::/32',
+		'2002::/16',
+		'3fff::/20'
 	];
 
 	/** @var config */
@@ -196,34 +194,183 @@ class helper
 			return false;
 		}
 
-		foreach (self::CLOUDFLARE_IP_RANGES as $range)
+		$ranges = [];
+
+		foreach (['cloudflare_ipv4_ranges', 'cloudflare_ipv6_ranges'] as $config_key)
 		{
-			[$network, $prefix] = explode('/', $range, 2);
-			$network_address = inet_pton($network);
+			$configured_ranges = trim((string) ($this->config->offsetGet($config_key) ?? ''));
 
-			if ($network_address === false || strlen($address) !== strlen($network_address))
+			if ($configured_ranges === '')
 			{
 				continue;
 			}
 
-			$prefix = (int) $prefix;
-			$full_bytes = intdiv($prefix, 8);
-			$remaining_bits = $prefix % 8;
-
-			if (substr($address, 0, $full_bytes) !== substr($network_address, 0, $full_bytes))
+			foreach (explode(',', $configured_ranges) as $range)
 			{
-				continue;
-			}
+				$range = trim($range);
 
-			if ($remaining_bits === 0 ||
-				(ord($address[$full_bytes]) & (0xff << (8 - $remaining_bits))) ===
-				(ord($network_address[$full_bytes]) & (0xff << (8 - $remaining_bits))))
+				if ($range !== '')
+				{
+					$ranges[] = $range;
+				}
+			}
+		}
+
+		foreach ($ranges as $range)
+		{
+			if ($this->ip_in_range($ip, $range))
 			{
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Check whether a CIDR range contains only public addresses.
+	 *
+	 * @param string $range
+	 * @param int $minimum_ipv4_prefix
+	 * @param int $minimum_ipv6_prefix
+	 *
+	 * @return bool
+	 */
+	public function is_public_network(string $range, int $minimum_ipv4_prefix, int $minimum_ipv6_prefix): bool
+	{
+		$parts = explode('/', $range);
+
+		if (count($parts) !== 2 || !preg_match('/\A[0-9]+\z/', $parts[1]))
+		{
+			return false;
+		}
+
+		$network = $parts[0];
+		$address = inet_pton($network);
+
+		if ($address === false)
+		{
+			return false;
+		}
+
+		$prefix = (int) $parts[1];
+		$max_prefix = strlen($address) * 8;
+		$minimum_prefix = strlen($address) === 4 ? $minimum_ipv4_prefix : $minimum_ipv6_prefix;
+
+		if ($prefix < $minimum_prefix || $prefix > $max_prefix || !$this->is_public_ip($network))
+		{
+			return false;
+		}
+
+		$non_public_ranges = strlen($address) === 4
+			? self::NON_PUBLIC_IPV4_RANGES
+			: self::NON_PUBLIC_IPV6_RANGES;
+
+		foreach ($non_public_ranges as $non_public_range)
+		{
+			[$blocked_network] = explode('/', $non_public_range, 2);
+
+			if (
+				$this->ip_in_range($network, $non_public_range) ||
+				$this->ip_in_range($blocked_network, $range)
+			)
+			{
+				return false;
+			}
+		}
+
+		return strlen($address) !== 16 || $this->ip_in_range($network, '2000::/3');
+	}
+
+	/**
+	 * Check whether an IP address belongs to a CIDR range.
+	 *
+	 * @param string $ip
+	 * @param string $range
+	 *
+	 * @return bool
+	 */
+	private function ip_in_range(string $ip, string $range): bool
+	{
+		$parts = explode('/', $range);
+
+		if (count($parts) !== 2 || !preg_match('/\A[0-9]+\z/', $parts[1]))
+		{
+			return false;
+		}
+
+		$address = inet_pton($ip);
+		$network_address = inet_pton($parts[0]);
+
+		if ($address === false || $network_address === false || strlen($address) !== strlen($network_address))
+		{
+			return false;
+		}
+
+		$prefix = (int) $parts[1];
+		$address_bits = strlen($address) * 8;
+
+		if ($prefix < 0 || $prefix > $address_bits)
+		{
+			return false;
+		}
+
+		$full_bytes = intdiv($prefix, 8);
+		$remaining_bits = $prefix % 8;
+
+		if (substr($address, 0, $full_bytes) !== substr($network_address, 0, $full_bytes))
+		{
+			return false;
+		}
+
+		return $remaining_bits === 0 ||
+			(ord($address[$full_bytes]) & (0xff << (8 - $remaining_bits))) ===
+			(ord($network_address[$full_bytes]) & (0xff << (8 - $remaining_bits)));
+	}
+
+	/**
+	 * Check whether an IP address is globally routable.
+	 *
+	 * @param string $ip
+	 *
+	 * @return bool
+	 */
+	private function is_public_ip(string $ip): bool
+	{
+		$address = inet_pton($ip);
+
+		if ($address === false || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false)
+		{
+			return false;
+		}
+
+		if (strlen($address) === 4)
+		{
+			$non_public_ranges = self::NON_PUBLIC_IPV4_RANGES;
+		}
+		elseif (strlen($address) === 16)
+		{
+			$non_public_ranges = self::NON_PUBLIC_IPV6_RANGES;
+
+			if (!$this->ip_in_range($ip, '2000::/3'))
+			{
+				return false;
+			}
+		}
+		else
+		{
+			return false;
+		}
+
+		foreach ($non_public_ranges as $range)
+		{
+			if ($this->ip_in_range($ip, $range))
+			{
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -354,6 +501,60 @@ class helper
 	}
 
 	/**
+	 * Resolve a hostname and reject it if any result is not globally routable.
+	 *
+	 * @param string $host
+	 *
+	 * @return null|array
+	 */
+	protected function resolve_public_addresses(string $host): ?array
+	{
+		if (filter_var($host, FILTER_VALIDATE_IP) !== false)
+		{
+			return $this->is_public_ip($host) ? [$host] : null;
+		}
+
+		$host = strtolower(rtrim($host, '.'));
+
+		if (
+			strlen($host) > 253 ||
+			preg_match('/\A[0-9.]+\z/', $host) ||
+			!preg_match('/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\z/i', $host)
+		)
+		{
+			return null;
+		}
+
+		$records = dns_get_record($host, DNS_A | DNS_AAAA);
+
+		if (empty($records))
+		{
+			return null;
+		}
+
+		$addresses = [];
+
+		foreach ($records as $record)
+		{
+			$address = $record['ip'] ?? $record['ipv6'] ?? null;
+
+			if ($address === null)
+			{
+				continue;
+			}
+
+			if (!$this->is_public_ip($address))
+			{
+				return null;
+			}
+
+			$addresses[] = $address;
+		}
+
+		return empty($addresses) ? null : array_values(array_unique($addresses));
+	}
+
+	/**
 	 * Check if the domain is protected by Cloudflare.
 	 *
 	 * @param string $url
@@ -376,19 +577,73 @@ class helper
 
 		$parts = parse_url($url);
 
-		if ($parts === false || empty($parts['scheme']) || empty($parts['host']))
+		if (
+			$parts === false ||
+			empty($parts['scheme']) ||
+			empty($parts['host']) ||
+			isset($parts['user']) ||
+			isset($parts['pass']) ||
+			!in_array(strtolower($parts['scheme']), ['http', 'https'], true)
+		)
 		{
 			return false;
 		}
 
-		$base_url = $parts['scheme'] . '://' . $parts['host'] . (!empty($parts['port']) ? ':' . $parts['port'] : '');
+		$scheme = strtolower($parts['scheme']);
+		$host = trim($parts['host'], '[]');
+		$port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+
+		if ($port < 1 || $port > 65535)
+		{
+			return false;
+		}
+
+		$addresses = $this->resolve_public_addresses($host);
+
+		if (empty($addresses))
+		{
+			return false;
+		}
+
+		foreach ($addresses as $address)
+		{
+			if (!$this->is_public_ip($address))
+			{
+				return false;
+			}
+		}
+
+		$is_ip = filter_var($host, FILTER_VALIDATE_IP) !== false;
+
+		if (!$is_ip && !extension_loaded('curl'))
+		{
+			return false;
+		}
+
+		$url_host = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? '[' . $host . ']' : $host;
+		$base_url = $scheme . '://' . $url_host . (isset($parts['port']) ? ':' . $port : '');
 		$trace_url = $base_url . '/cdn-cgi/trace';
+		$request_options = [
+			'connect_timeout' => 5,
+			'timeout' => 10
+		];
+
+		if (!$is_ip)
+		{
+			$resolved_address = $addresses[0];
+			$resolved_address = filter_var($resolved_address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false
+				? '[' . $resolved_address . ']'
+				: $resolved_address;
+			$request_options['curl'] = [
+				CURLOPT_RESOLVE => [$host . ':' . $port . ':' . $resolved_address]
+			];
+		}
 
 		$this->get_client();
 
 		try
 		{
-			$response = $this->client->request('GET', $trace_url);
+			$response = $this->client->request('GET', $trace_url, $request_options);
 
 			if ($response->getStatusCode() === 200)
 			{
@@ -402,7 +657,7 @@ class helper
 
 		try
 		{
-			$response = $this->client->request('GET', $base_url);
+			$response = $this->client->request('GET', $base_url, $request_options);
 		}
 		catch (GuzzleException $ex)
 		{
