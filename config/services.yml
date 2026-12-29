@@ -20,6 +20,16 @@ services:
     alfredoramos.cloudflare.client:
         class: alfredoramos\cloudflare\includes\cloudflare
 
+    alfredoramos.cloudflare.cron.update_ip_ranges:
+        class: alfredoramos\cloudflare\cron\task\update_ip_ranges
+        arguments:
+            - '@config'
+            - '@alfredoramos.cloudflare.helper'
+        calls:
+            - ['set_name', ['alfredoramos.cloudflare.cron.update_ip_ranges']]
+        tags:
+            - { name: cron.task }
+
     alfredoramos.cloudflare.controller.acp:
         class: alfredoramos\cloudflare\controller\acp
         arguments:
